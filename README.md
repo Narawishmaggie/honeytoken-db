@@ -8,6 +8,10 @@ A small shop database that catches data thieves with decoys. Nothing in the shop
 
 *A real alert from the simulated `pg_dump` theft. It shows who, from which IP address, when, with which program and the SQL. The alert text is in Thai.*
 
+**Demo (2:30, Thai captions):** a replay of real output from the runs on 29 December 2026.
+
+https://github.com/user-attachments/assets/e9f25c00-1357-404b-90a0-29fc720fe2b2
+
 ## Results
 
 Five theft scenarios, three rounds each, against the running system:
