@@ -1,14 +1,35 @@
 services:
   db:
-    image: postgres:18
+    build: ./postgres
+    image: honeytoken-db
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pgaudit
+      - -c
+      - pgaudit.role=audit_scope
+      # Keep off: with pgAudit 16.0, log_rows hid COPY and pg_dump of the bait.
+      # pgAudit 18.1 logs COPY either way.
+      - -c
+      - pgaudit.log_rows=off
+      - -c
+      - logging_collector=on
+      - -c
+      - log_destination=jsonlog
+      - -c
+      - log_directory=/var/log/postgresql
+      - -c
+      - log_filename=postgresql-%Y-%m-%d.log
     environment:
       POSTGRES_DB: shop
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+      BAIT_LOGIN_PASSWORD: ${BAIT_LOGIN_PASSWORD}
     ports:
       - "127.0.0.1:5435:5432"
     volumes:
       - db-data:/var/lib/postgresql
+      - db-logs:/var/log/postgresql
       - ./db:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d shop"]
@@ -17,3 +38,4 @@ services:
 
 volumes:
   db-data:
+  db-logs:
