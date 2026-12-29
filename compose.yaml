@@ -2,6 +2,7 @@ services:
   db:
     build: ./postgres
     image: honeytoken-db
+    restart: unless-stopped
     command:
       - postgres
       - -c
@@ -36,6 +37,20 @@ services:
       interval: 5s
       retries: 10
 
+  detector:
+    build: ./detector
+    image: honeytoken-detector
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+    volumes:
+      - db-logs:/var/log/postgresql:ro
+      - detector-state:/state
+
 volumes:
   db-data:
   db-logs:
+  detector-state:
