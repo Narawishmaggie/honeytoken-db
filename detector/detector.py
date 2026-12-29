@@ -86,9 +86,9 @@ def discord_payload(alert, repeats=0):
 
 
 def send(payload):
-    """Deliver one message, retrying until Discord accepts it."""
+    """Deliver one message, retrying until Discord accepts it. True if delivered."""
     if not WEBHOOK_URL:
-        return
+        return False
     request = urllib.request.Request(
         WEBHOOK_URL,
         data=json.dumps(payload).encode(),
@@ -98,11 +98,11 @@ def send(payload):
     while True:
         try:
             with urllib.request.urlopen(request, timeout=10):
-                return
+                return True
         except urllib.error.HTTPError as error:
             if error.code == 400:
                 print("Discord rejected the message format; skipped", file=sys.stderr)
-                return
+                return False
             if error.code == 429:
                 wait = max(wait, float(error.headers.get("Retry-After", wait)))
             print(f"Discord answered {error.code}; retry in {wait:.0f}s", file=sys.stderr)
@@ -121,13 +121,19 @@ class Notifier:
         self.recent = {}
 
     def handle(self, alert):
-        print(json.dumps(alert, ensure_ascii=False))
         key = (alert["title"], alert["user"], alert["source"], alert["statement"])
         if key in self.recent:
             self.recent[key]["repeats"] += 1
+            self.record(alert, "repeat")
             return
-        self.deliver(discord_payload(alert))
+        delivered = self.deliver(discord_payload(alert))
         self.recent[key] = {"since": self.clock(), "repeats": 0, "alert": alert}
+        self.record(alert, "delivered" if delivered else "printed only")
+
+    def record(self, alert, status):
+        # One JSON line per event in the container log; attacks/run.py reads it.
+        handled_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f UTC")
+        print(json.dumps(alert | {"status": status, "handled_at": handled_at}, ensure_ascii=False))
 
     def flush(self):
         for key, entry in list(self.recent.items()):

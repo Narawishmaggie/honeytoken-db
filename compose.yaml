@@ -26,8 +26,6 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD}
       BAIT_LOGIN_PASSWORD: ${BAIT_LOGIN_PASSWORD}
-    ports:
-      - "127.0.0.1:5435:5432"
     volumes:
       - db-data:/var/lib/postgresql
       - db-logs:/var/log/postgresql
@@ -36,6 +34,7 @@ services:
       test: ["CMD-SHELL", "pg_isready -U postgres -d shop"]
       interval: 5s
       retries: 10
+    networks: [shop]
 
   detector:
     build: ./detector
@@ -49,6 +48,56 @@ services:
     volumes:
       - db-logs:/var/log/postgresql:ro
       - detector-state:/state
+    networks: [alerts]
+
+  app:
+    image: postgres:18
+    command: ["sh", "/srv/shop/traffic.sh"]
+    init: true
+    user: postgres
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+      BAIT_LOGIN_PASSWORD: ${BAIT_LOGIN_PASSWORD}
+    volumes:
+      - ./app:/srv/shop:ro
+    tmpfs:
+      - /var/lib/postgresql
+    networks: [shop]
+
+  # Simulated thief who has stolen the app password. Started by attacks/run.py.
+  attacker:
+    image: postgres:18
+    command: ["sleep", "infinity"]
+    init: true
+    user: postgres
+    profiles: [attack]
+    environment:
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+    tmpfs:
+      - /var/lib/postgresql
+    networks: [shop]
+
+  # Simulated outsider on another network: must not reach the database.
+  outsider:
+    image: postgres:18
+    command: ["sleep", "infinity"]
+    init: true
+    user: postgres
+    profiles: [attack]
+    tmpfs:
+      - /var/lib/postgresql
+    networks: [outside]
+
+networks:
+  # internal: containers here have no route to the internet.
+  shop:
+    internal: true
+  alerts:
+  outside:
 
 volumes:
   db-data:
