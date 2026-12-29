@@ -1,7 +1,8 @@
 """Run five data-theft scenarios against the running stack and measure detection.
 
-Usage: python attacks/run.py [--rounds 3]
-Only attacks the containers of this project. Writes docs/results.md.
+Usage: python attacks/run.py [--rounds 3] [--without-discord]
+Only attacks the containers of this project. Writes docs/results.md, except
+with --without-discord, which checks detection only (used on GitHub Actions).
 """
 import argparse
 import json
@@ -102,7 +103,10 @@ def outsider_is_blocked():
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--rounds", type=int, default=3)
-    rounds = parser.parse_args().rounds
+    parser.add_argument("--without-discord", action="store_true")
+    options = parser.parse_args()
+    rounds = options.rounds
+    accepted = {"delivered", "printed only"} if options.without_discord else {"delivered"}
 
     normal = normal_traffic()
     print(f"Normal traffic: {normal['queries']} queries in {normal['minutes']:.0f} min, "
@@ -121,7 +125,7 @@ def main():
             seen = len(alerts())
             run_in(service, command.replace("{tag}", tag))
             alert = wait_for_alert(seen, severity, text.replace("{tag}", tag))
-            if alert and alert["status"] == "delivered":
+            if alert and alert["status"] in accepted:
                 delays[name].append(delay(alert))
                 print(f"Round {number}: {name}: alert after {delays[name][-1]:.2f} s")
             else:
@@ -137,12 +141,14 @@ def main():
         if number < rounds:
             time.sleep(max(0, ROUND_GAP - (time.monotonic() - round_started)))
 
-    write_results(rounds, normal, blocked, delays, leaks)
-    print("Wrote docs/results.md")
+    if not options.without_discord:
+        write_results(rounds, normal, blocked, delays, leaks)
+        print("Wrote docs/results.md")
     # Start a clean window, so these attacks are not counted as false alerts next time.
     docker("compose", "stop", "attacker", "outsider")
     docker("compose", "restart", "app")
-    sys.exit(1 if missed or not blocked else 0)
+    leak_missed = any(decoys == 0 for decoys, _ in leaks)
+    sys.exit(1 if missed or leak_missed or not blocked else 0)
 
 
 def write_results(rounds, normal, blocked, delays, leaks):

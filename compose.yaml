@@ -50,6 +50,22 @@ services:
       - detector-state:/state
     networks: [alerts]
 
+  # Copies alerts to Neon, so evidence survives if this PC is wiped.
+  archiver:
+    build: ./detector
+    image: honeytoken-archiver
+    command: ["python", "-u", "/app/archive.py"]
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NEON_ALERTS_URL: ${NEON_ALERTS_URL:-}
+    volumes:
+      - db-logs:/var/log/postgresql:ro
+      - detector-state:/state
+    networks: [alerts]
+
   app:
     image: postgres:18
     command: ["sh", "/srv/shop/traffic.sh"]
