@@ -13,7 +13,8 @@ def find_decoys(data):
     """Return the decoy emails that appear in the file contents (bytes)."""
     if data[:2] == b"\x1f\x8b":
         data = gzip.decompress(data)
-    text = data.decode("utf-8", errors="ignore").lower()
+    # Windows PowerShell saves output as UTF-16, which adds a zero byte per letter.
+    text = data.replace(b"\0", b"").decode("utf-8", errors="ignore").lower()
     return [email for email in DECOYS if email in text]
 
 

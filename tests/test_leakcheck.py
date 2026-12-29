@@ -14,6 +14,10 @@ class LeakCheckTest(unittest.TestCase):
         self.assertEqual(find_decoys(leaked), [DECOYS[0]])
         self.assertEqual(find_decoys(gzip.compress(leaked)), [DECOYS[0]])
 
+    def test_finds_decoys_in_a_file_saved_by_powershell(self):
+        leaked = f"201,Kanya Wongsa,{DECOYS[0]}\r\n".encode("utf-16")
+        self.assertEqual(find_decoys(leaked), [DECOYS[0]])
+
     def test_unrelated_file_is_clean(self):
         self.assertEqual(find_decoys(b"1,Busaba Thongdee,busaba.thongdee1@example.com\n"), [])
 

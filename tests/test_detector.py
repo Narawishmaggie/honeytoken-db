@@ -121,6 +121,15 @@ class LogReaderTest(unittest.TestCase):
         self.log.write_text(self.line)
         self.assertEqual(self.read(reader), 1)
 
+    def test_same_theft_is_found_again_after_the_log_is_emptied(self):
+        reader = LogReader(self.logs, self.state)
+        self.log.write_text(self.line)
+        self.assertEqual(self.read(reader), 1)
+        self.log.write_text("")
+        self.assertEqual(self.read(reader), 0)
+        self.log.write_text(self.line)
+        self.assertEqual(self.read(reader), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

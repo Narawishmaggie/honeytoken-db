@@ -167,8 +167,8 @@ class LogReader:
             size = path.stat().st_size
             if size == offset:
                 continue
-            if size < offset:
-                offset = 0
+            if size < offset:  # someone emptied the log: start over
+                offset = self.offsets[path.name] = 0
             with path.open("rb") as log:
                 log.seek(offset)
                 for line in log:
